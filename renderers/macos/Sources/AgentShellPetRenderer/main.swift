@@ -8,7 +8,9 @@ let cardWidth: CGFloat = 276
 let cardHeight: CGFloat = 72
 let cardGap: CGFloat = 8
 let cardPetOverlap: CGFloat = 20
-let petCardInset: CGFloat = 18
+let badgeSize: CGFloat = 28
+let badgeGap: CGFloat = 3
+let petCardInset = badgeSize + badgeGap + 1
 
 struct NotificationCard: Decodable {
     let sessionId: String?
@@ -398,8 +400,8 @@ final class PetView: NSView {
     }
 
     private func chevronBadgeRect(spriteRect: NSRect) -> NSRect {
-        let size: CGFloat = 28
-        return NSRect(x: spriteRect.maxX - size + 1,
+        let size = badgeSize
+        return NSRect(x: spriteRect.maxX + badgeGap,
                       y: spriteRect.minY + 1,
                       width: size,
                       height: size)
@@ -611,7 +613,7 @@ final class Renderer {
         let height = cellHeight * scale
         let cardCount = max(1, view.cards.isEmpty ? (view.showCard ? 1 : 0) : view.cards.count)
         let cardsHeight = CGFloat(cardCount) * cardHeight + CGFloat(max(0, cardCount - 1)) * cardGap
-        return NSSize(width: max(width, cardWidth), height: height + cardsHeight - cardPetOverlap)
+        return NSSize(width: max(width + petCardInset, cardWidth), height: height + cardsHeight - cardPetOverlap)
     }
 
     private func resizeAndPosition(preserveSpriteAnchor: Bool = false) {

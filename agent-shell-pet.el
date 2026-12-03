@@ -191,6 +191,11 @@ also works for most installations if this value is changed."
   :type 'string
   :group 'agent-shell-pet)
 
+(defcustom agent-shell-pet-working-state 'running
+  "Animation shown while the agent is working."
+  :type '(choice (const running) (const running-right) (const running-left))
+  :group 'agent-shell-pet)
+
 (defcustom agent-shell-pet-enabled-states
   '(idle running-right running-left waving jumping failed waiting running review)
   "Pet animation states to extract and play."
@@ -284,8 +289,8 @@ takes over agent-shell notifications."
 
 (defconst agent-shell-pet--state-specs
   '((idle . (:row 0 :durations (280 110 110 140 140 320)))
-    (running-right . (:row 1 :durations (120 120 120 120 120 120 120 220)))
-    (running-left . (:row 2 :durations (120 120 120 120 120 120 120 220)))
+    (running-right . (:row 1 :durations (120 120 120 120 120 120 120 120)))
+    (running-left . (:row 2 :durations (120 120 120 120 120 120 120 120)))
     (waving . (:row 3 :durations (140 140 140 280)))
     (jumping . (:row 4 :durations (140 140 140 140 280)))
     (failed . (:row 5 :durations (140 140 140 140 140 140 140 240)))
@@ -1337,6 +1342,7 @@ sources)."
     (unless (natnump (agent-shell-pet--runtime-frame-index runtime))
       (setf (agent-shell-pet--runtime-frame-index runtime) 0))
     (unless (eq (agent-shell-pet--runtime-state runtime) state)
+      (agent-shell-pet--cancel-animation runtime)
       (setf (agent-shell-pet--runtime-state runtime) state)
       (setf (agent-shell-pet--runtime-frame-index runtime) 0))
     (setf (agent-shell-pet--runtime-status-text runtime)
@@ -1348,7 +1354,8 @@ sources)."
           (agent-shell-pet--renderer-set-frame
            runtime
            (agent-shell-pet--current-frame-path runtime))
-          (agent-shell-pet--schedule-next-frame runtime))
+          (unless (agent-shell-pet--runtime-timer runtime)
+            (agent-shell-pet--schedule-next-frame runtime)))
       (agent-shell-pet--global-refresh))))
 
 (defun agent-shell-pet--cancel-transient (runtime)
@@ -1445,7 +1452,7 @@ sources)."
      ((member status '("failed" failed)) 'failed)
      ((member status '("completed" completed)) 'review)
      ((member kind '("read" read "edit" edit)) 'review)
-     (t 'running))))
+     (t agent-shell-pet-working-state))))
 
 (defun agent-shell-pet--state-rank (state)
   "Return urgency rank for STATE in the global pet."
@@ -1532,6 +1539,7 @@ sources)."
                           agent-shell-pet-idle-status-text)))
       (unless (eq (agent-shell-pet--runtime-state agent-shell-pet--global-runtime)
                   state)
+        (agent-shell-pet--cancel-animation agent-shell-pet--global-runtime)
         (setf (agent-shell-pet--runtime-frame-index agent-shell-pet--global-runtime)
               0))
       (setf (agent-shell-pet--runtime-state agent-shell-pet--global-runtime) state)
@@ -1540,7 +1548,8 @@ sources)."
       (agent-shell-pet--renderer-set-frame
        agent-shell-pet--global-runtime
        (agent-shell-pet--current-frame-path agent-shell-pet--global-runtime))
-      (agent-shell-pet--schedule-next-frame agent-shell-pet--global-runtime))))
+      (unless (agent-shell-pet--runtime-timer agent-shell-pet--global-runtime)
+        (agent-shell-pet--schedule-next-frame agent-shell-pet--global-runtime)))))
 
 (defun agent-shell-pet--turn-success-p (data)
   "Return non-nil when turn-complete DATA represents a successful turn."
@@ -1557,10 +1566,10 @@ sources)."
     (pcase name
       ((or 'init-started 'init-client 'init-subscriptions 'init-handshake)
        (agent-shell-pet--cancel-transient runtime)
-       (agent-shell-pet--set-state runtime 'running "Waking up"))
+       (agent-shell-pet--set-state runtime agent-shell-pet-working-state "Waking up"))
       ('input-submitted
        (agent-shell-pet--cancel-transient runtime)
-       (agent-shell-pet--set-state runtime 'running
+       (agent-shell-pet--set-state runtime agent-shell-pet-working-state
                                    agent-shell-pet-thinking-status-text))
       ((or 'prompt-ready 'idle)
        (unless (or (agent-shell-pet--transient-active-p runtime)
